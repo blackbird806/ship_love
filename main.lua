@@ -24,6 +24,7 @@ SOLAR_PANEL_SPRITE = get_sprite_quad(0, 0)
 SHIP_CORE_SPRITE = get_sprite_quad(2, 0)
 TURRET_SPRITE = get_sprite_quad(4, 0)
 ANTENNA_SPRITE = get_sprite_quad(6, 0)
+REACTOR_SPRITE = get_sprite_quad(8, 0)
 
 SCRAP_ENEMY_SPRITE = get_sprite_quad(15, 0)
 
@@ -38,6 +39,7 @@ ship = {
 part_size = {x = 16, y = 16}
 
 function ship:set_base_stats()
+	self.speed = 0.5 -- in AU
 	self.power = 0
 	self.base_shield = 0
 	self.shield = base_shield
@@ -78,10 +80,18 @@ function ship.shield(amount)
 	end
 end
 
-function ship.shield_generator(amount)
+function ship.reactor(speed, power)
+	return function(mship)
+		mship.speed = mship.speed + speed
+		mship.power_consumption = mship.power_consumption + power
+	end
+end
+
+function ship.shield_generator(amount, power)
 	return function(mship)
 		if mship.shield < mship.base_shield then
 			mship.shield = math.min(mship.shield + amount, mship.base_shield)
+			mship.power_consumption = mship.power_consumption + power
 		end
 	end
 end
@@ -189,25 +199,28 @@ function love.load()
 	local font = love.graphics.newFont("res/NFPixels-Regular.otf", 10, "mono")
 	love.graphics.setFont(font)
 
-
-
 	-- ship initial parts
 	local ship_core = ship.create_part(0, 0, SHIP_CORE_SPRITE)
 	ship_core.modifiers = { ship.power_generator(100), ship.shield(100) }
-	ship_core.processor = { ship.shield_generator(10) }
+	ship_core.processor = { ship.shield_generator(10, 0) }
 	ship:add_part(ship_core)
 
 	local solar_panel = ship.create_part(1, 0, SOLAR_PANEL_SPRITE)
-	solar_panel.modifier = { ship.power_generator(50) }
+	solar_panel.modifiers = { ship.power_generator(50) }
 	ship:add_part(solar_panel)
 
 	local laser_turret = ship.create_part(2, 0, TURRET_SPRITE)
-	laser_turret.modifier = { }
+	laser_turret.modifiers = { }
 	laser_turret.processor = { ship.laser_shoot(5, 10) }
 	ship:add_part(laser_turret)
 
-	-- wave setup
+	local reactor = ship.create_part(-1, 0, REACTOR_SPRITE)
+	reactor.modifiers = { ship.reactor(30, 10) }
+	ship:add_part(reactor)
+	
 	ship:compute_stats()
+
+	-- wave setup
 	local first_wave = create_wave(3)
 	spawn_wave(first_wave)
 end
