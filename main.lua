@@ -11,6 +11,24 @@ local function update_scale()
 	offy = math.floor((h - VIRTUAL_H * scale) / 2)
 end
 
+-- sprites
+SPRITE_SIZE = 16
+sprites_texture = love.graphics.newImage("res/sprites.png")
+sprite_batch = love.graphics.newSpriteBatch(sprites_texture)
+
+function get_sprite_quad(x, y)
+	return love.graphics.newQuad(x*SPRITE_SIZE, y*SPRITE_SIZE, SPRITE_SIZE, SPRITE_SIZE, sprites_texture:getDimensions())
+end
+
+SOLAR_PANEL_SPRITE = get_sprite_quad(0, 0)
+SHIP_CORE_SPRITE = get_sprite_quad(2, 0)
+TURRET_SPRITE = get_sprite_quad(4, 0)
+ANTENNA_SPRITE = get_sprite_quad(6, 0)
+
+SCRAP_ENEMY_SPRITE = get_sprite_quad(15, 0)
+
+
+class = {}
 
 ship = {
 	pos = { x = 20, y = 20 },
@@ -28,9 +46,10 @@ function ship:set_base_stats()
 	self.power_consumption = 0
 end
 
-function ship.create_part(px, py)
+function ship.create_part(px, py, sprt)
 	local part = {
 		x = px, y = py,
+		sprite = sprt,
 	}
 	return part
 end
@@ -41,8 +60,7 @@ end
 
 function ship:process_part_stats()
 	for _, part in ipairs(self.parts) do
-		for _, mod in ipairs(part.modifiers or {}) 
-		do 
+		for _, mod in ipairs(part.modifiers or {}) do 
 			mod(self) 
 		end
 	end
@@ -89,10 +107,62 @@ end
 
 function ship:draw()
 	for _, part in ipairs(self.parts) do
-		love.graphics.rectangle("line", 
-			self.pos.x + part.x * part_size.x, 
-			self.pos.y + part.y * part_size.y, 
-			part_size.x, part_size.y)
+		local pos_x = self.pos.x + part.x * part_size.x
+		local pos_y = self.pos.y + part.y * part_size.y
+		if part.sprite ~= nil then
+			sprite_batch:add(part.sprite, pos_x, pos_y)
+		else
+			love.graphics.rectangle("line", pos_x, 	pos_y, 	part_size.x, part_size.y)
+		end
+	end
+end
+
+
+-- area where enemies sprites are allowed to spawn and move
+ENEMY_AREA_W = math.floor(VIRTUAL_W / 3)
+ENEMY_AREA_H = VIRTUAL_H
+ENEMY_AREA_X = 2 * ENEMY_AREA_W -- enemy area is in rigth tier of the screen
+ENEMY_AREA_Y = 0
+
+class.scrap_enemy = {
+	life = 30,
+	attack = 5,
+	attack_speed = 3,
+	size = 8,
+}
+
+function create_scrap_enemy()
+	local enemy = {
+		life = class.scrap_enemy.life,
+		attack = class.scrap_enemy.attack,
+		attack_speed = class.scrap_enemy.attack_speed 
+	}
+	return enemy
+end
+
+function create_wave(num_enemies)
+	local wave = {
+		base_num_enemies = num_enemies,
+	}
+	return wave
+end
+
+current_wave = {}
+
+function spawn_wave(wave)
+	wave.num_enemies = wave.base_num_enemies
+	wave.enemies = {}
+
+	for i = 1, wave.num_enemies, 1 do
+		table.insert(wave.enemies, create_scrap_enemy())
+	end
+
+	current_wave = wave
+end
+
+function draw_wave(wave)
+	for _, enemy in ipairs(wave.enemies) do
+--		love.graphics.rectangle("fill", )
 	end
 end
 
@@ -119,22 +189,27 @@ function love.load()
 	local font = love.graphics.newFont("res/NFPixels-Regular.otf", 10, "mono")
 	love.graphics.setFont(font)
 
+
+
 	-- ship initial parts
-	local ship_core = ship.create_part(0, 0)
+	local ship_core = ship.create_part(0, 0, SHIP_CORE_SPRITE)
 	ship_core.modifiers = { ship.power_generator(100), ship.shield(100) }
 	ship_core.processor = { ship.shield_generator(10) }
 	ship:add_part(ship_core)
 
-	local solar_panel = ship.create_part(1, 0)
+	local solar_panel = ship.create_part(1, 0, SOLAR_PANEL_SPRITE)
 	solar_panel.modifier = { ship.power_generator(50) }
 	ship:add_part(solar_panel)
 
-	local laser_turret = ship.create_part(2, 0)
+	local laser_turret = ship.create_part(2, 0, TURRET_SPRITE)
 	laser_turret.modifier = { }
 	laser_turret.processor = { ship.laser_shoot(5, 10) }
 	ship:add_part(laser_turret)
 
+	-- wave setup
 	ship:compute_stats()
+	local first_wave = create_wave(3)
+	spawn_wave(first_wave)
 end
 
 function tick()
@@ -158,12 +233,11 @@ function love.draw()
 	love.graphics.clear(0, 0, 0, 1)
 
 	ship:draw()
-	
+	love.graphics.draw(sprite_batch)	
 	love.graphics.print("power: " .. ship.power)
 
 	love.graphics.setCanvas()
 	love.graphics.draw(canvas, offx, offy, 0, scale, scale)
-
 
 end
 
