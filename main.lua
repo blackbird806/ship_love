@@ -1,3 +1,5 @@
+ui = require("ui")
+
 function math.dist2(x1,y1, x2,y2) return ((x2-x1)^2+(y2-y1)^2) end
 function math.dist(x1,y1, x2,y2) return math.dist2(x1, y1, x2, y2)^0.5 end
 
@@ -28,6 +30,13 @@ REACTOR_SPRITE = get_sprite_quad(8, 0)
 
 SCRAP_ENEMY_SPRITE = get_sprite_quad(15, 0)
 
+UI_AREA_OFFSET_BOTTOM_Y = 60
+
+-- area where player ship is
+PLAYER_SHIP_AREA_W = math.floor((VIRTUAL_W / 3) * 2)
+PLAYER_SHIP_AREA_H = VIRTUAL_H - UI_AREA_OFFSET_BOTTOM_Y
+PLAYER_SHIP_AREA_X = 0 -- player ship is on the left 
+PLAYER_SHIP_AREA_Y = 0
 
 class = {}
 
@@ -130,7 +139,7 @@ end
 
 -- area where enemies sprites are allowed to spawn and move
 ENEMY_AREA_W = math.floor(VIRTUAL_W / 3)
-ENEMY_AREA_H = VIRTUAL_H
+ENEMY_AREA_H = VIRTUAL_H - UI_AREA_OFFSET_BOTTOM_Y
 ENEMY_AREA_X = 2 * ENEMY_AREA_W -- enemy area is in rigth tier of the screen
 ENEMY_AREA_Y = 0
 
@@ -180,6 +189,11 @@ function love.resize()
 	update_scale()
 end
 
+local function mouse_virtual()
+	return math.floor((love.mouse.getX() - offx) / scale),
+	       math.floor((love.mouse.getY() - offy) / scale)
+end
+
 function love.load()
 	
 	-- window
@@ -198,7 +212,9 @@ function love.load()
 	-- font
 	local font = love.graphics.newFont("res/NFPixels-Regular.otf", 10, "mono")
 	love.graphics.setFont(font)
+	ui.font = font
 
+	
 	-- ship initial parts
 	local ship_core = ship.create_part(0, 0, SHIP_CORE_SPRITE)
 	ship_core.modifiers = { ship.power_generator(100), ship.shield(100) }
@@ -229,11 +245,20 @@ function tick()
 	ship:process()
 end
 
-function love.keypressed(key, scancode, isrepeat)
-   if key == "escape" then
+function love.keypressed( key, scancode, isrepeat)
+	if key == "escape" then
       love.event.quit()
    end
-   tick()
+
+end
+
+function love.textinput( text )
+end
+
+function love.keyreleased( key, scancode )
+end
+
+function love.wheelmoved( x, y )
 end
 
 function love.update(dt)
@@ -247,7 +272,19 @@ function love.draw()
 
 	ship:draw()
 	love.graphics.draw(sprite_batch)	
-	love.graphics.print("power: " .. ship.power)
+
+	ui.begin_frame(mouse_virtual())
+	local w, h = ui.panel_size("Tools")
+	ui.begin_hpanel("Tools", math.floor((VIRTUAL_W - w) / 2), VIRTUAL_H - h - 4)
+	ui.label("Build:")
+	if ui.button("Core") then tool = "core" end
+	if ui.button("Reactor") then tool = "reactor" end
+	if ui.button("Solar") then tool = "solar" end
+	ui.separator()
+	ui.next_width(80)
+	zoom = ui.slider("Zoom", zoom, 1, 4)
+	ui.end_panel()
+	ui.end_frame()
 
 	love.graphics.setCanvas()
 	love.graphics.draw(canvas, offx, offy, 0, scale, scale)
