@@ -3,6 +3,14 @@ ui = require("ui")
 function math.dist2(x1,y1, x2,y2) return ((x2-x1)^2+(y2-y1)^2) end
 function math.dist(x1,y1, x2,y2) return math.dist2(x1, y1, x2, y2)^0.5 end
 
+function table.shallow_copy(t)
+  local t2 = {}
+  for k,v in pairs(t) do
+    t2[k] = v
+  end
+  return t2
+end
+
 local VIRTUAL_W, VIRTUAL_H = 320, 192
 local canvas, scale, offx, offy
 
@@ -40,12 +48,16 @@ PLAYER_SHIP_AREA_Y = 0
 
 class = {}
 
+function class.create(object_class) 
+	return table.shallow_copy(object_class)
+end
+
 ship = {
-	pos = { x = 20, y = 20 },
+	pos = { x = 120, y = 70 },
 	parts = {}
 }
 
-part_size = {x = 16, y = 16}
+part_size = { x = 16, y = 16 }
 
 function ship:set_base_stats()
 	self.speed = 0.5 -- in AU
@@ -151,12 +163,7 @@ class.scrap_enemy = {
 }
 
 function create_scrap_enemy()
-	local enemy = {
-		life = class.scrap_enemy.life,
-		attack = class.scrap_enemy.attack,
-		attack_speed = class.scrap_enemy.attack_speed 
-	}
-	return enemy
+	return class.create(class.scrap_enemy)
 end
 
 function create_wave(num_enemies)
@@ -214,7 +221,6 @@ function love.load()
 	love.graphics.setFont(font)
 	ui.font = font
 
-	
 	-- ship initial parts
 	local ship_core = ship.create_part(0, 0, SHIP_CORE_SPRITE)
 	ship_core.modifiers = { ship.power_generator(100), ship.shield(100) }
@@ -265,15 +271,24 @@ function love.update(dt)
 
 end
 
-function love.draw()
+function display_ship_ui(mship)
+	ui.begin_panel("ship infos", 0, 0, 100)
+	ui.label("available power: " .. mship.power - mship.power_consumption)
+	ui.label("shield: " .. mship.shield)
+	ui.end_panel()
+end
 
-	love.graphics.setCanvas(canvas)
-	love.graphics.clear(0, 0, 0, 1)
+function display_build_ui()
+	ui.begin_panel("Build new module", 50, 50, VIRTUAL_W - 50)
 
-	ship:draw()
-	love.graphics.draw(sprite_batch)	
+	if ui.button("Core") then tool = "core" end
+	if ui.button("Reactor") then tool = "reactor" end
+	if ui.button("Solar") then tool = "solar" end
 
-	ui.begin_frame(mouse_virtual())
+	ui.end_panel()
+end
+
+function sample_ui()
 	local w, h = ui.panel_size("Tools")
 	ui.begin_hpanel("Tools", math.floor((VIRTUAL_W - w) / 2), VIRTUAL_H - h - 4)
 	ui.label("Build:")
@@ -284,6 +299,23 @@ function love.draw()
 	ui.next_width(80)
 	zoom = ui.slider("Zoom", zoom, 1, 4)
 	ui.end_panel()
+
+end
+
+
+function love.draw()
+
+	love.graphics.setCanvas(canvas)
+	love.graphics.clear(0, 0, 0, 1)
+
+	ship:draw()
+	love.graphics.draw(sprite_batch)	
+
+	ui.begin_frame(mouse_virtual())
+	
+	display_ship_ui(ship)
+--	display_build_ui()
+
 	ui.end_frame()
 
 	love.graphics.setCanvas()

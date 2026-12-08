@@ -1,7 +1,7 @@
 -- ui.lua
 local ui = {
 	font = nil,
-	pad = 2, gap = 2,
+	pad = 2, gap = -4,
 	theme = {
 		bg     = {0.07, 0.08, 0.13, 0.95},
 		border = {0.30, 0.34, 0.45, 1},
@@ -180,7 +180,7 @@ function ui.slider(s, value, min, max)
 	local fw = math.floor((w - 2) * (value - min) / (max - min))
 	love.graphics.setColor(fill == ui.theme.widget and ui.theme.hover or ui.theme.active)
 	love.graphics.rectangle("fill", x + 1, y + 1, fw, h - 2)
-	text(string.format("%s %.1f", s, value), x + ui.pad, text_y(y, h), ui.theme.text)
+	text(string.format("%s %.2f", s, value), x + ui.pad, text_y(y, h), ui.theme.text)
 	return value
 end
 
